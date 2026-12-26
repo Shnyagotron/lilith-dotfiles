@@ -1,0 +1,14 @@
+
+window, .background, toolbar, headerbar, notebook, tab, entry, button {
+    background-color: #111e25;
+    color: #f0e8e0;
+    border-color: #273840;
+}
+tab:checked, button:checked, button:hover {
+    background-color: #273840;
+    color: #3aafe8;
+}
+selection, *:selected {
+    background-color: #3aafe8;
+    color: #111e25;
+}

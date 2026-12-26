@@ -1,0 +1,34 @@
+#!/bin/sh
+DIR="$HOME/Картинки/wallpapers"
+LIST="$HOME/.cache/wallpick_list"
+
+: > "$LIST"
+find "$DIR" -type f \( -iname '*.mp4' -o -iname '*.webm' -o -iname '*.mkv' -o -iname '*.mov' \) | sort >> "$LIST"
+find "$DIR" -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.bmp' -o -iname '*.gif' \) | sort >> "$LIST"
+
+set --
+while IFS= read -r f; do
+  [ -n "$f" ] && set -- "$@" "$f"
+done < "$LIST"
+
+[ "$#" -eq 0 ] && exit 1
+
+swayimg --gallery --fullscreen \
+  -e 'local function set_wall(with_sound)
+        local img = swayimg.gallery.get_image()
+        if not (img and img.path) then return end
+        local p = img.path
+        local low = p:lower()
+        local q = p:gsub("\x27", "\x27\\\x27\x27")
+        if low:match("%.mp4$") or low:match("%.webm$") or low:match("%.mkv$") or low:match("%.mov$") then
+          local opts = with_sound and "loop" or "no-audio loop"
+          os.execute("\"$HOME/.local/bin/theme-apply\" \x27" .. q .. "\x27 >/dev/null 2>&1; pkill -USR1 -x lilith; printf \"%s\\n%s\\n\" \"" .. opts .. "\" \x27" .. q .. "\x27 > \"$HOME/.cache/current_vid\"; nohup \"$HOME/.local/bin/mpvpaper-auto\" \"" .. opts .. "\" \x27" .. q .. "\x27 </dev/null >/dev/null 2>&1 &")
+        else
+          os.execute("rm -f \"$HOME/.cache/current_vid\"; pkill -x mpvpaper 2>/dev/null; ln -sf \x27" .. q .. "\x27 \"$HOME/.cache/current_wall\"; \"$HOME/.local/bin/theme-apply\" \x27" .. q .. "\x27 >/dev/null 2>&1; pkill -USR1 -x lilith")
+        end
+        swayimg.exit()
+      end
+      swayimg.gallery.on_key("Return", function() set_wall(false) end)
+      swayimg.gallery.on_key("Shift+Return", function() set_wall(true) end)
+      swayimg.gallery.on_key("s", function() set_wall(true) end)' \
+  "$@"

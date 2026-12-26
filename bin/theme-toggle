@@ -1,0 +1,123 @@
+#!/bin/sh
+python3 - << 'PY'
+import os, glob, subprocess
+
+home = os.path.expanduser("~")
+state_path = f"{home}/.cache/theme-mode"
+colors_path = f"{home}/.cache/lilith_colors"
+
+# Читаємо поточний режим і перемикаємо на протилежний
+try:
+    with open(state_path) as f:
+        cur = f.read().strip()
+except OSError:
+    cur = "dark"
+
+is_light = (cur != "light")
+
+# Беремо поточний акцент із ~/.cache/lilith_colors (4-те значення: 0xRRGGBBff)
+ar, ag, ab = (60, 110, 180) if is_light else (216, 136, 80)
+try:
+    with open(colors_path) as f:
+        parts = f.read().split()
+    if len(parts) >= 4 and parts[3].startswith("0x") and len(parts[3]) >= 8:
+        acc_hex = parts[3][2:8]
+        ar, ag, ab = int(acc_hex[0:2], 16), int(acc_hex[2:4], 16), int(acc_hex[4:6], 16)
+except (OSError, ValueError):
+    pass
+
+def mix(c1, c2, t):
+    return tuple(int(c1[i]*(1-t) + c2[i]*t) for i in range(3))
+
+def hx(c):
+    return f"0x{c[0]:02x}{c[1]:02x}{c[2]:02x}ff"
+
+def h6(c):
+    return f"{c[0]:02x}{c[1]:02x}{c[2]:02x}"
+
+if is_light:
+    bg = mix((242, 242, 242), (ar, ag, ab), 0.08)
+    fg = (24, 24, 24)
+    dim = (110, 110, 110)
+    unfoc = mix((200, 200, 200), (ar, ag, ab), 0.15)
+    acc = mix((ar, ag, ab), (20, 20, 20), 0.15)
+    scheme, gtk_dark, nvim_bg, next_mode = "prefer-light", "0", "light", "light"
+else:
+    bg = mix((17, 16, 16), (ar, ag, ab), 0.10)
+    fg = (240, 232, 224)
+    dim = (138, 130, 122)
+    unfoc = mix((42, 38, 36), (ar, ag, ab), 0.15)
+    acc = mix((ar, ag, ab), (255, 255, 255), 0.15)
+    scheme, gtk_dark, nvim_bg, next_mode = "prefer-dark", "1", "dark", "dark"
+
+os.makedirs(f"{home}/.cache", exist_ok=True)
+with open(state_path, "w") as f:
+    f.write(next_mode + "\n")
+
+# Бар lilith
+with open(colors_path, "w") as f:
+    f.write(f"{hx(bg)} {hx(fg)} {hx(dim)} {hx(acc)} {hx(unfoc)}\n")
+
+# 1. GTK3 / Badwolf
+subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", scheme], stderr=subprocess.DEVNULL)
+gtk_dir = f"{home}/.config/gtk-3.0"
+os.makedirs(gtk_dir, exist_ok=True)
+with open(f"{gtk_dir}/settings.ini", "w") as f:
+    f.write(f"[Settings]\ngtk-application-prefer-dark-theme={gtk_dark}\n")
+
+css = f"""
+window, .background, toolbar, headerbar, notebook, tab, entry, button {{
+    background-color: #{h6(bg)};
+    color: #{h6(fg)};
+    border-color: #{h6(unfoc)};
+}}
+tab:checked, button:checked, button:hover {{
+    background-color: #{h6(unfoc)};
+    color: #{h6(acc)};
+}}
+selection, *:selected {{
+    background-color: #{h6(acc)};
+    color: #{h6(bg)};
+}}
+"""
+with open(f"{gtk_dir}/gtk.css", "w") as f:
+    f.write(css)
+
+bw_dir = f"{home}/.local/share/badwolf"
+os.makedirs(bw_dir, exist_ok=True)
+with open(f"{bw_dir}/interface.css", "w") as f:
+    f.write(css)
+
+# 2. foot (colors.ini + live OSC update)
+foot_dir = f"{home}/.config/foot"
+os.makedirs(foot_dir, exist_ok=True)
+with open(f"{foot_dir}/colors.ini", "w") as f:
+    f.write(f"[colors-dark]\nbackground={h6(bg)}\nforeground={h6(fg)}\nselection-background={h6(acc)}\nselection-foreground={h6(bg)}\nregular0={h6(unfoc)}\nregular4={h6(acc)}\nregular7={h6(fg)}\nbright0={h6(dim)}\n")
+
+osc = f"\033]11;#{h6(bg)}\007\033]10;#{h6(fg)}\007\033]12;#{h6(acc)}\007"
+for pts in glob.glob("/dev/pts/[0-9]*"):
+    try:
+        with open(pts, "w") as tty:
+            tty.write(osc)
+    except OSError:
+        pass
+
+# 3. Neovim
+nvim_dir = f"{home}/.config/nvim/colors"
+os.makedirs(nvim_dir, exist_ok=True)
+with open(f"{nvim_dir}/lilith.lua", "w") as f:
+    f.write(f"""vim.o.background = "{nvim_bg}"
+local set = vim.api.nvim_set_hl
+set(0, "Normal", {{ bg = "#{h6(bg)}", fg = "#{h6(fg)}" }})
+set(0, "Comment", {{ fg = "#{h6(dim)}", italic = true }})
+set(0, "Statement", {{ fg = "#{h6(acc)}", bold = true }})
+set(0, "Function", {{ fg = "#{h6(acc)}" }})
+set(0, "Visual", {{ bg = "#{h6(unfoc)}" }})
+set(0, "StatusLine", {{ bg = "#{h6(unfoc)}", fg = "#{h6(fg)}" }})
+set(0, "LineNr", {{ fg = "#{h6(dim)}" }})
+""")
+
+subprocess.run(["pkill", "-USR1", "nvim"], stderr=subprocess.DEVNULL)
+subprocess.run(["pkill", "-USR1", "-x", "lilith"], stderr=subprocess.DEVNULL)
+print(f"theme={scheme} bg={hx(bg)} acc={hx(acc)}")
+PY

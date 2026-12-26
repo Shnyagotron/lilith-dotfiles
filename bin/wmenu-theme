@@ -1,0 +1,104 @@
+#!/bin/sh
+RUN_MODE=0
+if [ "$1" = "--run" ]; then
+    RUN_MODE=1
+    shift
+fi
+
+COLORS="$HOME/.cache/lilith_colors"
+if [ -r "$COLORS" ]; then
+    read -r bg fg dim acc unfoc < "$COLORS"
+    bg="${bg#0x}"; fg="${fg#0x}"; acc="${acc#0x}"; unfoc="${unfoc#0x}"
+    if [ -n "$bg" ] && [ -n "$fg" ] && [ -n "$acc" ] && [ -n "$unfoc" ]; then
+        set -- -N "$bg" -n "$fg" -M "$unfoc" -m "$acc" -S "$acc" -s "$bg" "$@"
+    fi
+fi
+
+if [ "$RUN_MODE" -eq 0 ]; then
+    exec wmenu "$@"
+fi
+
+pick_terminal() {
+    if [ -n "$TERMINAL" ] && command -v "$TERMINAL" >/dev/null 2>&1; then
+        printf '%s\n' "$TERMINAL"
+        return 0
+    fi
+    if [ -r "$HOME/.config/xdg-terminals.list" ]; then
+        while IFS= read -r line; do
+            case "$line" in
+                ""|"#"*) continue ;;
+            esac
+            t="${line%.desktop}"
+            if command -v "$t" >/dev/null 2>&1; then
+                printf '%s\n' "$t"
+                return 0
+            fi
+        done < "$HOME/.config/xdg-terminals.list"
+    fi
+    for t in foot kitty alacritty wezterm st xterm; do
+        if command -v "$t" >/dev/null 2>&1; then
+            printf '%s\n' "$t"
+            return 0
+        fi
+    done
+    return 1
+}
+
+is_terminal_app() {
+    prog="$1"
+    full="$(command -v -- "$prog" 2>/dev/null)" || return 1
+
+    # 1. Check .desktop files first (fast direct hit, then grep fallback)
+    for dir in "$HOME/.local/share/applications" /usr/local/share/applications /usr/share/applications; do
+        [ -d "$dir" ] || continue
+        df="$dir/${prog}.desktop"
+        if [ ! -r "$df" ]; then
+            df="$(grep -rlm1 -E "^Exec=(.*/)?${prog}([[:space:]]|$)" "$dir" 2>/dev/null | head -n1)"
+        fi
+        if [ -n "$df" ] && [ -r "$df" ]; then
+            if grep -q '^Terminal=true' "$df" 2>/dev/null; then
+                return 0
+            fi
+            return 1
+        fi
+    done
+
+    # 2. For ELF binaries without a .desktop entry: check if it links any GUI/display lib
+    if command -v readelf >/dev/null 2>&1; then
+        needed="$(readelf -d "$full" 2>/dev/null | grep '(NEEDED)')"
+        if [ -n "$needed" ]; then
+            if printf '%s\n' "$needed" | grep -qE 'libwayland|libX11|libxcb|libgtk|libgdk|libQt|libSDL|libEGL|libGL|libvulkan|libglfw|libfltk|libwx|libskia'; then
+                return 1
+            fi
+            return 0
+        fi
+    fi
+
+    return 1
+}
+
+# Build deduplicated list of executables from $PATH (same as wmenu-run)
+CMD="$(
+    OLDIFS="$IFS"
+    IFS=:
+    for d in $PATH; do
+        [ -d "$d" ] || continue
+        for f in "$d"/*; do
+            [ -f "$f" ] && [ -x "$f" ] && printf '%s\n' "${f##*/}"
+        done
+    done
+    IFS="$OLDIFS"
+)" || exit 1
+
+SEL="$(printf '%s\n' "$CMD" | sort -u | wmenu "$@")" || exit 0
+[ -n "$SEL" ] || exit 0
+
+PROG="${SEL%% *}"
+if is_terminal_app "$PROG"; then
+    TERM_BIN="$(pick_terminal)"
+    if [ -n "$TERM_BIN" ]; then
+        exec "$TERM_BIN" -e /bin/sh -c "$SEL"
+    fi
+fi
+
+exec /bin/sh -c "$SEL"

@@ -1,0 +1,75 @@
+#!/bin/sh
+# Якщо вже пише — коректно зупиняємо
+if pkill -INT -x wf-recorder 2>/dev/null; then
+    exit 0
+fi
+
+DIR="$HOME/Відео/Записи"
+mkdir -p "$DIR"
+TS="$(date +%Y-%m-%d_%H-%M-%S)"
+
+GEOM=""
+OUT_NAME=""
+if [ "$1" = "area" ]; then
+    GEOM="$(slurp)" || exit 1
+    [ -z "$GEOM" ] && exit 1
+else
+    MON_CNT=0
+    FIRST_MON=""
+    for d in /sys/class/drm/card*-*; do
+        [ -r "$d/status" ] || continue
+        if [ "$(cat "$d/status" 2>/dev/null)" = "connected" ]; then
+            MON_CNT=$((MON_CNT + 1))
+            [ -z "$FIRST_MON" ] && FIRST_MON="${d##*/card[0-9]-}"
+        fi
+    done
+    if [ "$MON_CNT" -gt 1 ]; then
+        if command -v slurp >/dev/null 2>&1; then
+            OUT_NAME="$(slurp -o -f "%o")" || exit 1
+        else
+            OUT_NAME="$FIRST_MON"
+        fi
+    fi
+fi
+
+AUDIO_DEV=""
+if command -v wpctl >/dev/null 2>&1; then
+    AUDIO_DEV="$(wpctl inspect @DEFAULT_AUDIO_SINK@ 2>/dev/null | awk -F'"' '/node\.name/ {print $2; exit}')"
+elif command -v pactl >/dev/null 2>&1; then
+    SINK="$(pactl get-default-sink 2>/dev/null)"
+    [ -n "$SINK" ] && AUDIO_DEV="${SINK}.monitor"
+fi
+
+CORES="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 2)"
+VAAPI_DEV=""
+if command -v vainfo >/dev/null 2>&1; then
+    for r in /dev/dri/renderD*; do
+        [ -e "$r" ] || continue
+        if vainfo --display drm --device "$r" 2>/dev/null | grep -q "VAProfileH264.*VAEntrypointEncSlice"; then
+            VAAPI_DEV="$r"
+            break
+        fi
+    done
+fi
+
+if [ -n "$VAAPI_DEV" ]; then
+    OUT="$DIR/rec_${TS}.mp4"
+    set -- -c h264_vaapi -d "$VAAPI_DEV" -r 60 -f "$OUT"
+    [ -n "$AUDIO_DEV" ] && set -- --audio="$AUDIO_DEV" -C libopus -P b=192000 "$@"
+elif [ "$CORES" -ge 4 ]; then
+    OUT="$DIR/rec_${TS}.mp4"
+    set -- -c libx264 -p preset=ultrafast -p crf=23 -r 30 -f "$OUT"
+    [ -n "$AUDIO_DEV" ] && set -- --audio="$AUDIO_DEV" -C libopus -P b=192000 "$@"
+else
+    OUT="$DIR/rec_${TS}.mkv"
+    set -- -c mpeg2video -p b=6000000 -p qmin=2 -p qmax=4 -p g=30 -p threads=1 -r 24 -f "$OUT"
+    [ -n "$AUDIO_DEV" ] && set -- --audio="$AUDIO_DEV" -C aac -P b=128000 "$@"
+fi
+
+if [ -n "$GEOM" ]; then
+    set -- -g "$GEOM" "$@"
+elif [ -n "$OUT_NAME" ]; then
+    set -- -o "$OUT_NAME" "$@"
+fi
+
+exec wf-recorder "$@" 2>/tmp/wf-recorder.log

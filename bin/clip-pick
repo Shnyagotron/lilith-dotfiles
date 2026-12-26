@@ -1,0 +1,4 @@
+#!/bin/sh
+sel="$(cliphist list | "$HOME/.local/bin/wmenu-theme" -i -l 10 -p "clip:")"
+[ -n "$sel" ] || exit 0
+printf '%s\n' "$sel" | cliphist decode | wl-copy

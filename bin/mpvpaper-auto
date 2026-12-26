@@ -1,0 +1,66 @@
+#!/bin/sh
+OPTS="$1"
+VID="$2"
+LOG="/tmp/mpvpaper.log"
+
+case " $OPTS " in
+  *" panscan="*|*" --panscan="*) ;;
+  *) OPTS="$OPTS panscan=1.0" ;;
+esac
+
+[ -f "$VID" ] || exit 1
+
+pkill -x mpvpaper 2>/dev/null
+sleep 0.3
+if pgrep -x mpvpaper >/dev/null 2>&1; then
+  pkill -9 -x mpvpaper 2>/dev/null
+  sleep 0.2
+fi
+
+: > "$LOG"
+
+is_alive() {
+  pid="$1"
+  kill -0 "$pid" 2>/dev/null || return 1
+  stat="$(ps -o stat= -p "$pid" 2>/dev/null)"
+  case "$stat" in
+    ""|*Z*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+try_run() {
+  nohup "$@" </dev/null >>"$LOG" 2>&1 &
+  pid=$!
+  sleep 2
+  if is_alive "$pid"; then
+    return 0
+  fi
+  wait "$pid" 2>/dev/null
+  return 1
+}
+
+is_gm45() {
+  for d in /sys/bus/pci/devices/*; do
+    [ -r "$d/vendor" ] && [ -r "$d/device" ] || continue
+    v="$(cat "$d/vendor" 2>/dev/null)"
+    dev="$(cat "$d/device" 2>/dev/null)"
+    if [ "$v" = "0x8086" ] && [ "$dev" = "0x2a42" ]; then
+      return 0
+    fi
+  done
+  return 1
+}
+
+# 1. Нативний запуск (пропускаємо на Intel GM45)
+if ! is_gm45; then
+  try_run mpvpaper -o "$OPTS" "*" "$VID" && exit 0
+fi
+
+# 2. Фолбек під старий Intel (GM45 / T4300)
+try_run env MESA_GL_VERSION_OVERRIDE=3.3 MESA_GLES_VERSION_OVERRIDE=3.0 \
+  mpvpaper -o "$OPTS profile=fast no-terminal" "*" "$VID" && exit 0
+
+# 3. Крайній випадок - чистий CPU
+nohup env LIBGL_ALWAYS_SOFTWARE=1 \
+  mpvpaper -o "$OPTS profile=fast no-terminal" "*" "$VID" </dev/null >>"$LOG" 2>&1 &

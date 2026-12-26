@@ -1,0 +1,117 @@
+#!/bin/sh
+IMG="$1"
+[ -f "$IMG" ] || exit 1
+
+ffmpeg -v error -i "$IMG" -frames:v 1 -vf "scale=16:16" -f rawvideo -pix_fmt rgb24 - 2>/dev/null | python3 -c '
+import sys, os, glob, subprocess
+
+data = sys.stdin.buffer.read()
+if len(data) < 3:
+    sys.exit(1)
+
+px = [(data[i], data[i+1], data[i+2]) for i in range(0, len(data)-2, 3)]
+avg_lum = sum(0.299*r + 0.587*g + 0.114*b for r, g, b in px) / len(px)
+is_light = avg_lum > 135
+
+def score(c):
+    r, g, b = c
+    sat = max(c) - min(c)
+    lum = 0.299*r + 0.587*g + 0.114*b
+    return sat * (1.0 - abs(lum - 128) / 140.0)
+
+ar, ag, ab = max(px, key=score)
+if max(ar, ag, ab) - min(ar, ag, ab) < 25:
+    ar, ag, ab = (60, 110, 180) if is_light else (216, 136, 80)
+
+def mix(c1, c2, t):
+    return tuple(int(c1[i]*(1-t) + c2[i]*t) for i in range(3))
+
+def hx(c):
+    return f"0x{c[0]:02x}{c[1]:02x}{c[2]:02x}ff"
+
+def h6(c):
+    return f"{c[0]:02x}{c[1]:02x}{c[2]:02x}"
+
+if is_light:
+    bg = mix((242, 242, 242), (ar, ag, ab), 0.08)
+    fg = (24, 24, 24)
+    dim = (110, 110, 110)
+    unfoc = mix((200, 200, 200), (ar, ag, ab), 0.15)
+    acc = mix((ar, ag, ab), (20, 20, 20), 0.15)
+    scheme, gtk_dark, nvim_bg = "prefer-light", "0", "light"
+else:
+    bg = mix((17, 16, 16), (ar, ag, ab), 0.10)
+    fg = (240, 232, 224)
+    dim = (138, 130, 122)
+    unfoc = mix((42, 38, 36), (ar, ag, ab), 0.15)
+    acc = mix((ar, ag, ab), (255, 255, 255), 0.15)
+    scheme, gtk_dark, nvim_bg = "prefer-dark", "1", "dark"
+
+home = os.path.expanduser("~")
+with open(f"{home}/.cache/theme-mode", "w") as f:
+    f.write("light\n" if is_light else "dark\n")
+with open(f"{home}/.cache/lilith_colors", "w") as f:
+    f.write(f"{hx(bg)} {hx(fg)} {hx(dim)} {hx(acc)} {hx(unfoc)}\n")
+
+# 1. GTK3 / Badwolf
+subprocess.run(["gsettings", "set", "org.gnome.desktop.interface", "color-scheme", scheme], stderr=subprocess.DEVNULL)
+gtk_dir = f"{home}/.config/gtk-3.0"
+os.makedirs(gtk_dir, exist_ok=True)
+with open(f"{gtk_dir}/settings.ini", "w") as f:
+    f.write(f"[Settings]\ngtk-application-prefer-dark-theme={gtk_dark}\n")
+
+css = f"""
+window, .background, toolbar, headerbar, notebook, tab, entry, button {{
+    background-color: #{h6(bg)};
+    color: #{h6(fg)};
+    border-color: #{h6(unfoc)};
+}}
+tab:checked, button:checked, button:hover {{
+    background-color: #{h6(unfoc)};
+    color: #{h6(acc)};
+}}
+selection, *:selected {{
+    background-color: #{h6(acc)};
+    color: #{h6(bg)};
+}}
+"""
+with open(f"{gtk_dir}/gtk.css", "w") as f:
+    f.write(css)
+
+bw_dir = f"{home}/.local/share/badwolf"
+os.makedirs(bw_dir, exist_ok=True)
+with open(f"{bw_dir}/interface.css", "w") as f:
+    f.write(css)
+
+# 2. foot (colors.ini + live OSC update)
+foot_dir = f"{home}/.config/foot"
+os.makedirs(foot_dir, exist_ok=True)
+with open(f"{foot_dir}/colors.ini", "w") as f:
+    f.write(f"[colors-dark]\nbackground={h6(bg)}\nforeground={h6(fg)}\nselection-background={h6(acc)}\nselection-foreground={h6(bg)}\nregular0={h6(unfoc)}\nregular4={h6(acc)}\nregular7={h6(fg)}\nbright0={h6(dim)}\n")
+
+osc = f"\033]11;#{h6(bg)}\007\033]10;#{h6(fg)}\007\033]12;#{h6(acc)}\007"
+for pts in glob.glob("/dev/pts/[0-9]*"):
+    try:
+        with open(pts, "w") as tty:
+            tty.write(osc)
+    except OSError:
+        pass
+
+# 3. Neovim
+nvim_dir = f"{home}/.config/nvim/colors"
+os.makedirs(nvim_dir, exist_ok=True)
+with open(f"{nvim_dir}/lilith.lua", "w") as f:
+    f.write(f"""vim.o.background = "{nvim_bg}"
+local set = vim.api.nvim_set_hl
+set(0, "Normal", {{ bg = "#{h6(bg)}", fg = "#{h6(fg)}" }})
+set(0, "Comment", {{ fg = "#{h6(dim)}", italic = true }})
+set(0, "Statement", {{ fg = "#{h6(acc)}", bold = true }})
+set(0, "Function", {{ fg = "#{h6(acc)}" }})
+set(0, "Visual", {{ bg = "#{h6(unfoc)}" }})
+set(0, "StatusLine", {{ bg = "#{h6(unfoc)}", fg = "#{h6(fg)}" }})
+set(0, "LineNr", {{ fg = "#{h6(dim)}" }})
+""")
+
+subprocess.run(["pkill", "-USR1", "nvim"], stderr=subprocess.DEVNULL)
+print(f"theme={scheme} bg={hx(bg)} acc={hx(acc)}")
+'

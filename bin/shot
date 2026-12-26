@@ -1,0 +1,14 @@
+#!/bin/sh
+DIR="$HOME/Картинки/Знімки"
+mkdir -p "$DIR"
+OUT="$DIR/shot_$(date +%Y-%m-%d_%H-%M-%S).png"
+
+if [ "$1" = "area" ]; then
+    GEOM="$(slurp)" || exit 1
+    [ -z "$GEOM" ] && exit 1
+    grim -g "$GEOM" "$OUT" || exit 1
+else
+    grim "$OUT" || exit 1
+fi
+
+wl-copy < "$OUT"

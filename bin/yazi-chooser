@@ -1,0 +1,32 @@
+#!/bin/sh
+multiple="$1"
+directory="$2"
+save="$3"
+path="$4"
+out="$5"
+
+start="$HOME/Завантаження"
+if [ -n "$path" ]; then
+    if [ -e "$path" ]; then
+        start="$path"
+    elif [ -d "$(dirname "$path")" ]; then
+        start="$(dirname "$path")"
+    fi
+fi
+
+if [ "$directory" = "1" ]; then
+    exec foot -a termfilechooser -e yazi --cwd-file="$out" "$start"
+elif [ "$save" = "1" ]; then
+    tmpfile=""
+    if [ -n "$path" ] && [ ! -e "$path" ] && [ -d "$(dirname "$path")" ]; then
+        tmpfile="$path"
+        : > "$tmpfile"
+    fi
+    foot -a termfilechooser -e yazi --chooser-file="$out" "${tmpfile:-$start}"
+    if [ -n "$tmpfile" ] && [ -e "$tmpfile" ]; then
+        sel="$(cat "$out" 2>/dev/null)"
+        [ "$sel" = "$tmpfile" ] || rm -f "$tmpfile"
+    fi
+else
+    exec foot -a termfilechooser -e yazi --chooser-file="$out" "$start"
+fi
