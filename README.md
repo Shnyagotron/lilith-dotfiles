@@ -115,12 +115,13 @@ sudo pacman -S --needed foot yazi wmenu swayimg mpv ffmpeg python \
   mpd rmpc btop wireplumber brightnessctl \
   xdg-desktop-portal xdg-desktop-portal-wlr \
   wlr-randr kanshi wdisplays libva-utils \
-  ttf-nerd-fonts-symbols otf-font-awesome
+  ttf-nerd-fonts-symbols otf-font-awesome \
+  firefox telegram-desktop
 ```
 
 AUR (`yay` or `paru`):
 ```sh
-yay -S --needed mpvpaper xdg-desktop-portal-termfilechooser
+yay -S --needed mpvpaper xdg-desktop-portal-termfilechooser tty-clock
 ```
 
 ### 2. Install dotfiles and scripts
