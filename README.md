@@ -86,9 +86,11 @@ https://github.com/user-attachments/assets/ccb3d978-e488-4dce-bd14-9f4557ea9833
 | `Win + Shift + R` / `Win + Alt + R` | Screen recording (monitor / area) |
 | `Win + B` | Toggle bar |
 
-## Installation (Chimera Linux)
+## Installation
 
 ### 1. Install required packages
+
+#### Chimera Linux
 
 ```sh
 doas apk add foot yazi wmenu swayimg mpv ffmpeg python \
@@ -104,6 +106,23 @@ Optional / built from source if not in your repo:
 - Icon fonts for the status bar: `Symbols Nerd Font` and `Font Awesome 6 Free` (e.g. `fonts-nerd-symbols`, `fonts-font-awesome` or placed in `~/.local/share/fonts/`)
 - `libva-utils` (`vainfo`, used by `rec-toggle` to auto-detect hardware VA-API encoding)
 
+#### Arch-based (Arch, EndeavourOS, CachyOS, Artix)
+
+Official repos:
+```sh
+sudo pacman -S --needed foot yazi wmenu swayimg mpv ffmpeg python \
+  grim slurp wf-recorder wl-clipboard cliphist \
+  mpd rmpc btop wireplumber brightnessctl \
+  xdg-desktop-portal xdg-desktop-portal-wlr \
+  wlr-randr kanshi wdisplays libva-utils \
+  ttf-nerd-fonts-symbols otf-font-awesome
+```
+
+AUR (`yay` or `paru`):
+```sh
+yay -S --needed mpvpaper xdg-desktop-portal-termfilechooser
+```
+
 ### 2. Install dotfiles and scripts
 
 ```sh
@@ -117,5 +136,6 @@ Make sure `~/.local/bin` is in your `$PATH`.
 
 ```sh
 git clone https://github.com/Shnyagotron/lilith ~/src/lilith
-cd ~/src/lilith && make clean && make && doas make install
+cd ~/src/lilith && make clean && make
+doas make install   # or: sudo make install
 ```
