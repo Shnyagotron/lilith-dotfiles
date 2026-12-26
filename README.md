@@ -4,6 +4,12 @@ Minimalist Wayland desktop rice built around my fork of **[lilith](https://githu
 
 Designed to run smoothly both on modern laptops (Ryzen 7 4800H + dual monitors) and very old low-RAM hardware (Intel Pentium T4300 + Intel GM45, 2 GB RAM).
 
+## Demo
+
+https://github.com/user-attachments/assets/999e2d7a-7f19-4a37-a370-3ce8359c8195
+
+https://github.com/user-attachments/assets/39a41869-16d1-4bae-afe5-3120bf3bc022
+
 ## Features
 
 - **Infinite / Zoomable Canvas per Monitor** with shared workspaces (`Win + 1..9`) across all screens
