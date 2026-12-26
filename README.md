@@ -82,15 +82,34 @@ Designed to run smoothly both on modern laptops (Ryzen 7 4800H + dual monitors) 
 
 ## Installation (Chimera Linux)
 
-1. Install dotfiles and scripts:
-   ```sh
-   git clone https://github.com/Shnyagotron/lilith-dotfiles ~/src/lilith-dotfiles
-   cd ~/src/lilith-dotfiles && ./install.sh
-   ```
-   Make sure `~/.local/bin` is in your `$PATH`.
+### 1. Install required packages
 
-2. Build and install `lilith`:
-   ```sh
-   git clone https://github.com/Shnyagotron/lilith ~/src/lilith
-   cd ~/src/lilith && make clean && make && doas make install
-   ```
+```sh
+doas apk add foot yazi wmenu swayimg mpv ffmpeg python \
+  grim slurp wf-recorder wl-clipboard cliphist \
+  mpd rmpc btop wireplumber brightnessctl \
+  xdg-desktop-portal xdg-desktop-portal-wlr \
+  wlr-randr kanshi wdisplays
+```
+
+Optional / built from source if not in your repo:
+- `mpvpaper` (for video wallpapers via `mpvpaper-auto`)
+- `xdg-desktop-portal-termfilechooser` (for `foot` + `yazi` file picker)
+- Icon fonts for the status bar: `Symbols Nerd Font` and `Font Awesome 6 Free` (e.g. `fonts-nerd-symbols`, `fonts-font-awesome` or placed in `~/.local/share/fonts/`)
+- `libva-utils` (`vainfo`, used by `rec-toggle` to auto-detect hardware VA-API encoding)
+
+### 2. Install dotfiles and scripts
+
+```sh
+git clone https://github.com/Shnyagotron/lilith-dotfiles ~/src/lilith-dotfiles
+cd ~/src/lilith-dotfiles && ./install.sh
+```
+
+Make sure `~/.local/bin` is in your `$PATH`.
+
+### 3. Build and install `lilith`
+
+```sh
+git clone https://github.com/Shnyagotron/lilith ~/src/lilith
+cd ~/src/lilith && make clean && make && doas make install
+```
