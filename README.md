@@ -6,9 +6,9 @@ Designed to run smoothly both on modern laptops (Ryzen 7 4800H + dual monitors) 
 
 ## Demo
 
-https://github.com/user-attachments/assets/999e2d7a-7f19-4a37-a370-3ce8359c8195
+https://github.com/user-attachments/assets/568c3fc2-9916-476a-a33c-72f88000537f
 
-https://github.com/user-attachments/assets/39a41869-16d1-4bae-afe5-3120bf3bc022
+https://github.com/user-attachments/assets/ccb3d978-e488-4dce-bd14-9f4557ea9833
 
 ## Features
 
