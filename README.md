@@ -90,21 +90,26 @@ https://github.com/user-attachments/assets/ccb3d978-e488-4dce-bd14-9f4557ea9833
 
 ### 1. Install required packages
 
-#### Chimera Linux
+#### Chimera Linux (`main` + `user` repo)
+
+Enable the `user` repo first (`yazi`, `cliphist`, `rmpc`, `btop`, `fonts-nerd-symbols-only` live there):
 
 ```sh
+doas apk add chimera-repo-user && doas apk update
 doas apk add foot yazi wmenu swayimg mpv ffmpeg python \
   grim slurp wf-recorder wl-clipboard cliphist \
   mpd rmpc btop wireplumber brightnessctl \
   xdg-desktop-portal xdg-desktop-portal-wlr \
-  wlr-randr kanshi wdisplays
+  wlr-randr kanshi wdisplays libva-utils \
+  fonts-nerd-symbols-only fonts-font-awesome-otf \
+  firefox
 ```
 
-Optional / built from source if not in your repo:
+Optional / built from source (not in Chimera repos):
 - `mpvpaper` (for video wallpapers via `mpvpaper-auto`)
 - `xdg-desktop-portal-termfilechooser` (for `foot` + `yazi` file picker)
-- Icon fonts for the status bar: `Symbols Nerd Font` and `Font Awesome 6 Free` (e.g. `fonts-nerd-symbols`, `fonts-font-awesome` or placed in `~/.local/share/fonts/`)
-- `libva-utils` (`vainfo`, used by `rec-toggle` to auto-detect hardware VA-API encoding)
+- `tty-clock` (optional terminal clock)
+- Telegram Desktop via Flatpak (`flatpak install flathub org.telegram.desktop`)
 
 #### Arch-based (Arch, EndeavourOS, CachyOS, Artix)
 
